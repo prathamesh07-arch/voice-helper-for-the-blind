@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice Helper</title>
+  <style>
+    /* Big text and high contrast so it is easy to see */
+    body {
+      background: #000;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      font-size: 24px;
+      text-align: center;
+      padding: 20px;
+    }
+    h1 { color: #ffd400; font-size: 40px; }
+    button {
+      display: block;
+      width: 100%;
+      max-width: 500px;
+      margin: 14px auto;
+      padding: 22px;
+      font-size: 28px;
+      font-weight: bold;
+      border: 4px solid #fff;
+      border-radius: 14px;
+      background: #1a1a1a;
+      color: #fff;
+      cursor: pointer;
+    }
+    button:focus, button:hover { background: #ffd400; color: #000; }
+    #emergencyBtn { background: #c00000; }
+    textarea, input {
+      width: 100%;
+      max-width: 500px;
+      font-size: 24px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 3px solid #ffd400;
+      box-sizing: border-box;
+    }
+    #status {
+      margin: 20px auto;
+      padding: 16px;
+      max-width: 500px;
+      border: 3px dashed #ffd400;
+      min-height: 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Voice Helper</h1>
+  <p>Press the big button and speak, or use the other buttons.</p>
+
+  <button id="listenBtn" aria-label="Start listening for a voice command">🎤 Speak a command</button>
+  <button id="timeBtn" aria-label="Tell me the time">🕒 What time is it?</button>
+  <button id="dateBtn" aria-label="Tell me today's date">📅 What is today's date?</button>
+  <button id="helpBtn" aria-label="List the voice commands">❓ What can you do?</button>
+
+  <h2>Type something to hear it</h2>
+  <textarea id="myText" rows="3" placeholder="Type here..." aria-label="Type text to be read aloud"></textarea>
+  <button id="readBtn" aria-label="Read my text aloud">🔊 Read my text aloud</button>
+
+  <h2>Emergency contact</h2>
+  <input id="numberBox" type="tel" placeholder="Phone number" aria-label="Emergency phone number">
+  <button id="saveBtn" aria-label="Save emergency number">💾 Save number</button>
+  <button id="emergencyBtn" aria-label="Call emergency contact">🚨 EMERGENCY CALL</button>
+
+  <div id="status" aria-live="polite">Ready.</div>
+
+  <script>
+    // ---------- Make the computer speak ----------
+    function speak(message, whenDone) {
+      speechSynthesis.cancel();
+      const voice = new SpeechSynthesisUtterance(message);
+      voice.rate = 0.9;
+      if (whenDone) { voice.onend = whenDone; }
+      speechSynthesis.speak(voice);
+      document.getElementById("status").textContent = message;
+    }
+
+    // ---------- Time and date ----------
+    function tellTime() {
+      const now = new Date();
+      speak("The time is " + now.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }));
+    }
+
+    function tellDate() {
+      const today = new Date();
+      speak("Today is " + today.toLocaleDateString("en-IN", {
+        weekday: "long", day: "numeric", month: "long", year: "numeric"
+      }));
+    }
+
+    // ---------- Help list ----------
+    function tellHelp() {
+      speak("You can say: time, date, read, emergency, or help.");
+    }
+
+    // ---------- Read typed text ----------
+    function readText() {
+      const text = document.getElementById("myText").value.trim();
+      if (text === "") {
+        speak("There is no text to read. Please type something first.");
+      } else {
+        speak(text);
+      }
+    }
+
+    // ---------- Emergency number ----------
+    function saveNumber() {
+      const number = document.getElementById("numberBox").value.trim();
+      if (number === "") {
+        speak("Please type a phone number first.");
+        return;
+      }
+      localStorage.setItem("emergencyNumber", number);
+      speak("Emergency number saved.");
+    }
+
+    function emergency() {
+      const number = localStorage.getItem("emergencyNumber");
+      if (!number) {
+        speak("No emergency number saved. Please save one first.");
+        return;
+      }
+      speak("Calling your emergency contact now.", function () {
+        window.location.href = "tel:" + number;
+      });
+    }
+
+    // ---------- Understand what the person said ----------
+    function handleCommand(command) {
+      document.getElementById("status").textContent = "You said: " + command;
+      if (command.includes("emergency") || command.includes("call") || command.includes("help me")) {
+        emergency();
+      } else if (command.includes("time")) {
+        tellTime();
+      } else if (command.includes("date") || command.includes("day")) {
+        tellDate();
+      } else if (command.includes("read")) {
+        readText();
+      } else if (command.includes("help") || command.includes("what can you do")) {
+        tellHelp();
+      } else {
+        speak("Sorry, I did not understand. Say help to hear what I can do.");
+      }
+    }
+
+    // ---------- Listen to the person ----------
+    function listen() {
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Recognition) {
+        speak("Sorry, voice commands need Google Chrome or Microsoft Edge.");
+        return;
+      }
+      speak("Listening", function () {
+        const listener = new Recognition();
+        listener.lang = "en-IN";
+        listener.onresult = function (event) {
+          handleCommand(event.results[0][0].transcript.toLowerCase());
+        };
+        listener.onerror = function () {
+          speak("I could not hear you. Please try again.");
+        };
+        listener.start();
+      });
+    }
+
+    // ---------- Connect buttons to the functions ----------
+    document.getElementById("listenBtn").onclick = listen;
+    document.getElementById("timeBtn").onclick = tellTime;
+    document.getElementById("dateBtn").onclick = tellDate;
+    document.getElementById("helpBtn").onclick = tellHelp;
+    document.getElementById("readBtn").onclick = readText;
+    document.getElementById("saveBtn").onclick = saveNumber;
+    document.getElementById("emergencyBtn").onclick = emergency;
+  </script>
+
+</body>
+</html>
